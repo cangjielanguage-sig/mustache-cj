@@ -63,6 +63,7 @@ class LexerTest {
                     @Fail("${i}/unexpected token ${token.typ}, expected ${excepted.typ}")
                 }
                 if (token.val != excepted.val) {
+                    println("DEBUG: i=${i}, token.typ=${token.typ}, token.val=[${token.val}] (${token.val.size}), expected=[${excepted.val}] (${excepted.val.size})")
                     @Fail("${i}/unexpected token ${token.typ}, expected ${excepted.typ}")
                 }
                 if (token.typ == TokenType.EOF) {

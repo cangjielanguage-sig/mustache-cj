@@ -3,7 +3,6 @@ package mustache
 import std.unittest.*
 import std.unittest.testmacro.*
 import std.collection.{HashMap, ArrayList}
-import stdx.serialization.serialization.*
 
 struct LookupTestItem<T> where T <: MustacheComponent {
     LookupTestItem(let context: T, let assertions: Array<LookupTestAssertion<T>>) {}
@@ -24,17 +23,19 @@ class TestLookupClass <: MustacheComponent {
     }
 }
 
-let lookupTests = ArrayList<LookupTestItem<MustacheComponent>>([
-    LookupTestItem<MustacheComponent>(
-        TestLookupClass(123, "abc", true, HashMap<String, String>(("in", "I'm nested!"))),
-        [
-            LookupTestAssertion("integer", 123, true),
-            LookupTestAssertion("string", "abc", true),
-            LookupTestAssertion("boolean", true, true),
-            LookupTestAssertion("map.in", "I'm nested!", true)
-        ]
-    )
-])
+let lookupTests = ArrayList<LookupTestItem<MustacheComponent>>(
+    [
+        LookupTestItem<MustacheComponent>(
+            TestLookupClass(123, "abc", true, HashMap<String, String>(("in", "I'm nested!"))),
+            [
+                LookupTestAssertion("integer", 123, true),
+                LookupTestAssertion("string", "abc", true),
+                LookupTestAssertion("boolean", true, true),
+                LookupTestAssertion("map.in", "I'm nested!", true)
+            ]
+        )
+    ]
+)
 
 @Tag[lookup]
 @Test

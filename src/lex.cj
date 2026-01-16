@@ -39,64 +39,69 @@ class Token <: ToString {
 }
 
 class Lexer <: ToString {
-    let input: String
-    var runes: Iterator<Rune>
-    var leftDelim: String
-    var rightDelim: String
+    let runeArray: Array<Rune>
+    var leftDelimRunes: Array<Rune>
+    var rightDelimRunes: Array<Rune>
     var state: ?State = None
     var pos: Int64 = 0
     var start: Int64 = 0
-    // var width: Int64 = 0
     let tokens = ArrayDeque<Token>()
     init(input: String, leftDelim: String, rightDelim: String) {
         super()
-        this.input = input
-        this.runes = input.runes()
-        this.leftDelim = leftDelim
-        this.rightDelim = rightDelim
+        this.runeArray = input.toRuneArray()
+        this.leftDelimRunes = leftDelim.toRuneArray()
+        this.rightDelimRunes = rightDelim.toRuneArray()
         this.state = StateText()
     }
     func next(): ?Rune {
-        if (this.pos >= this.input.size) {
+        if (this.pos >= this.runeArray.size) {
             return None
         }
-        let r = this.runes.next()
-        if (r.isSome()) {
-            this.pos += 1
-        }
-        return r
+        let r = this.runeArray[this.pos]
+        this.pos += 1
+        return Some(r)
     }
     func seek(n: Int64) {
-        // 使用skip方法高效前进迭代器
-        this.runes = this.runes.skip(n)
         this.pos += n
     }
     func peek(): ?Rune {
-        let r = this.next()
-        this.backup()
-        return r
+        if (this.pos >= this.runeArray.size) {
+            return None
+        }
+        return Some(this.runeArray[this.pos])
     }
     func backup(): Unit {
-        // 使用skip方法高效重新定位迭代器
         this.pos -= 1
-        this.runes = this.input.runes().skip(this.pos)
     }
     func emit(t: TokenType): Unit {
-        this.tokens.addLast(Token(t, this.input[this.start..this.pos], this.lineNum(), this.columnNum()))
+        let runeSlice = this.runeArray[this.start..this.pos]
+        this.tokens.addLast(Token(t, String(runeSlice), this.lineNum(), this.columnNum()))
         this.start = this.pos
     }
     func ignore(): Unit {
         this.start = this.pos
     }
     func lineNum(): Int64 {
-        return 1 + this.input[..this.pos].count("\n")
+        var count = 1
+        let end = if (this.pos > this.runeArray.size) { this.runeArray.size } else { this.pos }
+        for (i in 0..end) {
+            if (this.runeArray[i] == r'\n') {
+                count += 1
+            }
+        }
+        return count
     }
     func columnNum(): Int64 {
-        let lf = this.input[..this.pos].lastIndexOf("\n")
-        if (let Some(l) <- lf) {
-            return this.input[l + 1..this.pos].size
+        var col = 0
+        let end = if (this.pos > this.runeArray.size) { this.runeArray.size } else { this.pos }
+        for (i in 0..end) {
+            if (this.runeArray[i] == r'\n') {
+                col = 0
+            } else {
+                col += 1
+            }
         }
-        return this.input[..this.pos].size
+        return col
     }
     func errorf(format: String): ?State {
         this.tokens.addLast(Token(TokenType.Error, format, this.lineNum(), this.columnNum()))
@@ -114,25 +119,24 @@ class Lexer <: ToString {
         return t.getOrThrow()
     }
     func setLeftDelim(s: String): Unit {
-        this.leftDelim = s
+        this.leftDelimRunes = s.toRuneArray()
     }
     func setRightDelim(s: String): Unit {
-        this.rightDelim = s
+        this.rightDelimRunes = s.toRuneArray()
     }
     public func toString(): String {
         let sb = StringBuilder()
-        sb.append("Template: ")
-        sb.append(this.input)
-        sb.append("\nIndex: ")
+        sb.append("Index: ")
         sb.append(this.pos)
         sb.append("\nCurrent: ")
-        if (this.pos < this.input.size) {
-            sb.append(this.input[this.pos])
+        if (this.pos < this.runeArray.size) {
+            sb.append(this.runeArray[this.pos])
         } else {
             sb.append("EOF")
         }
         sb.append("\nBuffer: ")
-        sb.append(this.input[this.start..this.pos])
+        let runeSlice = this.runeArray[this.start..this.pos]
+        sb.append(String(runeSlice))
         sb.append("\n")
         return sb.toString()
     }
@@ -142,8 +146,7 @@ struct StateText <: State {
     init() {}
     public func state(lex: Lexer): ?State {
         while (true) {
-            let str = lex.input[lex.pos..]
-            if (str.startsWith(lex.leftDelim)) {
+            if (runeArrayStartsWith(lex.runeArray, lex.pos, lex.leftDelimRunes)) {
                 if (lex.pos > lex.start) {
                     lex.emit(TokenType.Text)
                 }
@@ -164,8 +167,8 @@ struct StateText <: State {
 struct StateLeftDelim <: State {
     init() {}
     public func state(lex: Lexer): ?State {
-        lex.seek(lex.leftDelim.size)
-        if (lex.peek() == r'=') {
+        lex.seek(lex.leftDelimRunes.size)
+        if (lex.peek() == Some(r'=')) {
             lex.next()
             return StateSetDelim()
         }
@@ -177,8 +180,10 @@ struct StateLeftDelim <: State {
 struct StateRightDelim <: State {
     init() {}
     public func state(lex: Lexer): ?State {
-        lex.seek(lex.leftDelim.size)
-        lex.emit(TokenType.RightDelim)
+        // 直接添加带分隔符值的 token
+        lex.tokens.addLast(Token(TokenType.RightDelim, String(lex.rightDelimRunes), lex.lineNum(), lex.columnNum()))
+        lex.pos += lex.rightDelimRunes.size  // 推进 pos
+        lex.start = lex.pos  // 对齐 start
         return StateText()
     }
 }
@@ -186,30 +191,42 @@ struct StateRightDelim <: State {
 struct StateSetDelim <: State {
     init() {}
     public func state(lex: Lexer): ?State {
-        let end = "=${lex.rightDelim}"
-        let i = lex.input[lex.pos..].indexOf(end)
+        // 构造结束标记的 rune 数组: = + rightDelim
+        let endRunes = [r'='].concat(lex.rightDelimRunes)
+
+        let i = lex.runeArray.indexOf(endRunes, lex.pos)
         if (i.isNone()) {
             return lex.errorf("unclosed tag")
         }
-        let ii = i.getOrThrow()
-        let delims = lex.input[lex.pos..lex.pos + ii].split(" ")
-        if (delims.size < 2) {
-            lex.errorf("set delimiters should be separated by a space")
-        }
-        var hasLeft = false
-        for (delim in delims) {
-            if (delim != "") {
-                if (!hasLeft) {
-                    lex.setLeftDelim(delim)
-                    hasLeft = true
-                } else {
-                    lex.setRightDelim(delim)
-                }
+        let targetPos = i.getOrThrow()
+
+        // 从 runeArray 中提取分隔符内容
+        let delimRunes = lex.runeArray[lex.pos..targetPos]
+        // 找到空格的位置
+        var spaceIndex = -1
+        for (idx in 0..delimRunes.size) {
+            if (delimRunes[idx] == r' ') {
+                spaceIndex = idx
+                break
             }
         }
-        lex.seek(ii + end.size)
-        lex.ignore()
-        lex.emit(TokenType.SetDelim)
+
+        if (spaceIndex <= 0) {
+            lex.errorf("set delimiters should be separated by a space")
+        }
+
+        // 提取左右分隔符
+        let leftDelimArr = delimRunes[0..spaceIndex]
+        let rightDelimArr = delimRunes[(spaceIndex + 1)..]
+
+        lex.setLeftDelim(String(leftDelimArr))
+        lex.setRightDelim(String(rightDelimArr))
+
+        // 移动到 endRunes 之后
+        lex.pos = targetPos + endRunes.size
+        lex.start = lex.pos
+        // 发出 SetDelim token（值应为空）
+        lex.tokens.addLast(Token(TokenType.SetDelim, "", lex.lineNum(), lex.columnNum()))
         return StateText()
     }
 }
@@ -217,12 +234,14 @@ struct StateSetDelim <: State {
 struct StateTag <: State {
     init() {}
     public func state(lex: Lexer): ?State {
-        if (lex.input[lex.pos..].startsWith("}${lex.rightDelim}")) {
+        // 检查 }} (RawEnd)
+        if (lex.peek() == Some(r'}') && runeArrayStartsWith(lex.runeArray, lex.pos + 1, lex.rightDelimRunes)) {
             lex.seek(1)
             lex.emit(TokenType.RawEnd)
             return StateRightDelim()
         }
-        if (lex.input[lex.pos..].startsWith(lex.rightDelim)) {
+        // 检查 rightDelim
+        if (runeArrayStartsWith(lex.runeArray, lex.pos, lex.rightDelimRunes)) {
             return StateRightDelim()
         }
         let r = lex.next()
@@ -235,7 +254,8 @@ struct StateTag <: State {
         } else if (rr.isAsciiWhiteSpace()) {
             lex.ignore()
         } else if (rr == r'!') {
-            lex.emit(TokenType.Comment)
+            // 直接添加值为 "!" 的 Comment token
+            lex.tokens.addLast(Token(TokenType.Comment, "!", lex.lineNum(), lex.columnNum()))
             return StateComment()
         } else if (rr == r'#') {
             lex.emit(TokenType.SectionStart)
@@ -263,13 +283,20 @@ struct StateTag <: State {
 struct StateComment <: State {
     init() {}
     public func state(lex: Lexer): ?State {
-        let i = lex.input[lex.pos..].indexOf(lex.rightDelim)
+        let i = lex.runeArray.indexOf(lex.rightDelimRunes, lex.pos)
         if (i.isNone()) {
             return lex.errorf("unclosed tag")
         }
-        lex.seek(i.getOrThrow())
-        lex.emit(TokenType.Text)
-        return StateRightDelim()
+        let targetPos = i.getOrThrow()
+        // 手动添加注释内容的 Text token
+        let contentSlice = lex.runeArray[lex.pos..targetPos]
+        lex.tokens.addLast(Token(TokenType.Text, String(contentSlice), lex.lineNum(), lex.columnNum()))
+        // 发出 RightDelim token
+        lex.tokens.addLast(Token(TokenType.RightDelim, String(lex.rightDelimRunes), lex.lineNum(), lex.columnNum()))
+        // 移动到 rightDelim 之后
+        lex.pos = targetPos + lex.rightDelimRunes.size
+        lex.start = lex.pos
+        return StateText()
     }
 }
 
@@ -293,4 +320,16 @@ struct StateIdent <: State {
 
 func alphanum(r: Rune): Bool {
     return r == r'_' || r == r'.' || r.isAsciiNumber() || r.isAsciiLetter()
+}
+
+func runeArrayStartsWith(arr: Array<Rune>, pos: Int64, pattern: Array<Rune>): Bool {
+    if (pos + pattern.size > arr.size) {
+        return false
+    }
+    for (i in 0..pattern.size) {
+        if (arr[pos + i] != pattern[i]) {
+            return false
+        }
+    }
+    return true
 }
