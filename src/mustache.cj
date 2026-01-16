@@ -22,7 +22,7 @@ public class MustacheException <: Exception {
 class TextNode <: Node {
     TextNode(let text: String) {
     }
-    public func render(t: Template, w: Writer, c: Array<DataModel>): Unit {
+    public func render(_: Template, w: Writer, _: Array<DataModel>): Unit {
         for (r in this.text.toRuneArray()) {
             if (r.isAsciiWhiteSpace()) {
                 w.text()
@@ -102,7 +102,7 @@ class SectionNode <: Node & ToString {
 class CommentNode <: Node & ToString {
     CommentNode(let text: String) {
     }
-    public func render(t: Template, w: Writer, c: Array<DataModel>): Unit {
+    public func render(_: Template, w: Writer, _: Array<DataModel>): Unit {
         w.tag()
     }
     public func toString(): String {
@@ -127,7 +127,7 @@ class PartialNode <: Node & ToString {
 
 class DelimNode <: Node & ToString {
     DelimNode() {}
-    public func render(t: Template, w: Writer, c: Array<DataModel>): Unit {
+    public func render(_: Template, w: Writer, _: Array<DataModel>): Unit {
         w.tag()
     }
     public func toString(): String {
