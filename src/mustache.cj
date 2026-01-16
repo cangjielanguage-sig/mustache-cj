@@ -82,7 +82,10 @@ class SectionNode <: Node & ToString {
                                 elemFn(item)
                             }
                         } else {
-                            elemFn()
+                            // 空列表：普通 section 不渲染，inverted section 渲染
+                            if (this.inverted) {
+                                elemFn()
+                            }
                         }
                     case _ => elemFn(dm)
                 }
@@ -91,8 +94,7 @@ class SectionNode <: Node & ToString {
             }
         }
         w.tag()
-        // todo: 列表后如果有inverted section会被忽略
-        // throw MustacheException("failed to lookup ${name}")
+        // 变量不存在时静默忽略，不抛出异常（与 Go 版本不同）
     }
     public func toString(): String {
         return "[section: ${name} inv: ${inverted} elems: ${elems}]"

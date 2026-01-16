@@ -114,4 +114,56 @@ class ChineseTest {
             @Fail("expected [${expected}] got [${out}]")
         }
     }
+
+    @TestCase
+    func testInvertedSectionWithEmptyList() {
+        // 测试空列表 + inverted section
+        let t = Template("inverted_empty")
+        t.parse("{{#items}}{{.}} {{/items}}{{^items}}列表为空{{/items}}")
+        let data = HashMap<String, Array<String>>(("items", []))
+        let out = t.render(data)
+        let expected = "列表为空"
+        if (out != expected) {
+            @Fail("expected [${expected}] got [${out}]")
+        }
+    }
+
+    @TestCase
+    func testInvertedSectionWithNonEmptyList() {
+        // 测试非空列表 + inverted section
+        let t = Template("inverted_nonempty")
+        t.parse("{{#items}}{{.}} {{/items}}{{^items}}列表为空{{/items}}")
+        let data = HashMap<String, Array<String>>(("items", ["A", "B"]))
+        let out = t.render(data)
+        let expected = "A B "
+        if (out != expected) {
+            @Fail("expected [${expected}] got [${out}]")
+        }
+    }
+
+    @TestCase
+    func testInvertedSectionDirectlyWithEmptyList() {
+        // 测试 inverted section 直接使用空列表（根据 Mustache 规范应该渲染）
+        let t = Template("inverted_empty_direct")
+        t.parse("前缀{{^items}}应该看到这个{{/items}}后缀")
+        let data = HashMap<String, Array<String>>(("items", []))
+        let out = t.render(data)
+        let expected = "前缀应该看到这个后缀"
+        if (out != expected) {
+            @Fail("expected [${expected}] got [${out}]")
+        }
+    }
+
+    @TestCase
+    func testNormalSectionWithEmptyList() {
+        // 测试普通 section + 空列表
+        let t = Template("normal_empty")
+        t.parse("前缀{{#items}}不应该看到这个{{/items}}后缀")
+        let data = HashMap<String, Array<String>>(("items", []))
+        let out = t.render(data)
+        let expected = "前缀后缀"
+        if (out != expected) {
+            @Fail("expected [${expected}] got [${out}]")
+        }
+    }
 }
