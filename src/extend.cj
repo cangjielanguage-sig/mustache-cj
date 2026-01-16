@@ -1,7 +1,22 @@
 package mustache
 
 import std.collection.{ArrayList, HashMap, HashSet}
-public import stdx.serialization.serialization.*
+import stdx.serialization.serialization.*
+
+// 明确重导出 DataModel 相关类型，不重导出 field 函数（避免与下面的 MustacheComponent 版本冲突）
+public import stdx.serialization.serialization.{
+    DataModel,
+    DataModelStruct,
+    DataModelSeq,
+    DataModelInt,
+    DataModelFloat,
+    DataModelString,
+    DataModelBool,
+    DataModelNull,
+    Field,
+    Serializable,
+    DataModelException
+}
 
 extend Int8 <: MustacheComponent{
     public func mustache(): DataModel {
@@ -122,4 +137,29 @@ extend<T> Option<T> <: MustacheComponent where T <: MustacheComponent{
         }
         return this.getOrThrow().mustache()
     }
+}
+
+// 为 MustacheComponent 提供便捷的 field 函数
+// 避开 Serializable<T> 的类型推断问题，提供更好的用户体验
+public func field<T>(name: String, value: T): Field
+    where T <: MustacheComponent {
+    return Field(name, value.mustache())
+}
+
+// 为 ArrayList 特化，提供更精确的类型推断
+public func field<T>(name: String, value: ArrayList<T>): Field
+    where T <: MustacheComponent {
+    return Field(name, value.mustache())
+}
+
+// 为 Array 特化
+public func field<T>(name: String, value: Array<T>): Field
+    where T <: MustacheComponent {
+    return Field(name, value.mustache())
+}
+
+// 为 HashSet 特化
+public func field<T>(name: String, value: HashSet<T>): Field
+    where T <: MustacheComponent & Hashable & Equatable<T> {
+    return Field(name, value.mustache())
 }
