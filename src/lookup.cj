@@ -1,8 +1,6 @@
 package mustache
 
-import stdx.serialization.serialization.*
 import std.collection.{HashMap, ArrayList}
-
 
 func lookup(name: String, context: Array<DataModel>): ?DataModel {
     if (name != "." && name.contains(".")) {
@@ -17,12 +15,12 @@ func lookup(name: String, context: Array<DataModel>): ?DataModel {
             return ctx
         }
         match (ctx) {
-            case v:DataModelStruct => 
-               let value = v.get(name)
-               match (value) {
-                case _:DataModelNull => return None
-                case _ => return value
-               }
+            case v: DataModelStruct =>
+                let value = v.get(name)
+                match (value) {
+                    case _: DataModelNull => return None
+                    case _ => return value
+                }
             case _ => ()
         }
     }

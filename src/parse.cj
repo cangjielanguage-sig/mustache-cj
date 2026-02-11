@@ -1,6 +1,7 @@
 package mustache
 
 import std.collection.ArrayList
+import std.collection.HashMap
 
 public class ParserException <: Exception {
     init(t: Token, message: String) {
@@ -130,6 +131,8 @@ class Parser {
             case TokenType.SectionInverse => return this.parseSection(true)
             case TokenType.SectionStart => return this.parseSection(false)
             case TokenType.Partial => return this.parsePartial()
+            case TokenType.BlockDef => return this.parseBlockDef()
+            case TokenType.ParentTag => return this.parseParent()
             case _ => throw ParserException(token, "unreachable code ${token}")
         }
     }
@@ -197,6 +200,23 @@ class Parser {
             }
         }
         let nodes = Parser(tokens[..tokens.size - 3]).parse()
+
+        // 如果内容为空（或只有空白文本），且不是 inverted section
+        // 则将其视为块引用
+        if (!inverse && nodes.size == 0) {
+            return BlockNode(t.val, nodes, false)
+        }
+        // 检查是否只有空白文本节点
+        if (!inverse && nodes.size == 1) {
+            match (nodes[0]) {
+                case tn: TextNode =>
+                    if (tn.text.isAsciiBlank()) {
+                        return BlockNode(t.val, ArrayList<Node>(), false)
+                    }
+                case _ => ()
+            }
+        }
+
         return SectionNode(t.val, inverse, nodes)
     }
     func parsePartial(): Node {
@@ -209,5 +229,133 @@ class Parser {
             throw ParserException(t, "unexpected token ${t}")
         }
         return PartialNode(t.val)
+    }
+
+    // parseBlockDef 解析块定义 {{$name}}...{{/name}}
+    func parseBlockDef(): Node {
+        let t = this.read()
+        if (t.typ != TokenType.Identifier) {
+            throw ParserException(t, "expected identifier after $, got ${t}")
+        }
+        let blockName = t.val
+        let next = this.read()
+        if (next.typ != TokenType.RightDelim) {
+            throw ParserException(next, "expected }} after block name, got ${next}")
+        }
+
+        // 收集块内容，直到遇到 {{/name}}
+        var tokens = ArrayList<Token>()
+        var stack = 1
+        while (stack > 0) {
+            let token = this.read()
+            tokens.add(token)
+            if (token.typ == TokenType.EOF) {
+                throw ParserException("unclosed block definition ${blockName}")
+            }
+            if (token.typ == TokenType.BlockDef) {
+                stack++
+            } else if (token.typ == TokenType.SectionEnd) {
+                // 需要检查后面的 Identifier 是否匹配块名
+                let nextToken = this.peek()
+                if (nextToken.typ == TokenType.Identifier && nextToken.val == blockName) {
+                    // 找到匹配的结束标记
+                    stack--
+                    // 读取后续 token 直到 RightDelim
+                    let t1 = this.read()  // Identifier
+                    tokens.add(t1)
+                    let t2 = this.read()  // RightDelim
+                    tokens.add(t2)
+                } else {
+                    // 不匹配，但需要读取完整的 section 结束标记
+                    if (nextToken.typ == TokenType.Identifier) {
+                        let t1 = this.read()  // Identifier
+                        tokens.add(t1)
+                        let t2 = this.peek()
+                        if (t2.typ == TokenType.RightDelim) {
+                            let t3 = this.read()  // RightDelim
+                            tokens.add(t3)
+                        }
+                    } else if (nextToken.typ == TokenType.RightDelim) {
+                        let t1 = this.read()  // RightDelim
+                        tokens.add(t1)
+                    }
+                }
+            }
+        }
+        let nodes = Parser(tokens[..tokens.size - 4]).parse()
+        return BlockNode(blockName, nodes, true)
+    }
+
+    // parseParent 解析父模板继承 {{<parent}}...{{/parent}}
+    func parseParent(): Node {
+        let t = this.read()
+        if (t.typ != TokenType.Identifier) {
+            throw ParserException(t, "expected identifier after <, got ${t}")
+        }
+        let parentName = t.val
+        let next = this.read()
+        if (next.typ != TokenType.RightDelim) {
+            throw ParserException(next, "expected }} after parent name, got ${next}")
+        }
+
+        // 收集子模板中的块覆盖定义
+        var tokens = ArrayList<Token>()
+        var stack = 1
+        while (stack > 0) {
+            let token = this.read()
+            tokens.add(token)
+            if (token.typ == TokenType.EOF) {
+                throw ParserException("unclosed parent template ${parentName}")
+            }
+            if (token.typ == TokenType.ParentTag) {
+                stack++
+            } else if (token.typ == TokenType.SectionEnd) {
+                // 需要检查后面的 Identifier 是否匹配父模板名
+                let nextToken = this.peek()
+                if (nextToken.typ == TokenType.Identifier && nextToken.val == parentName) {
+                    // 找到匹配的结束标记
+                    stack--
+                    // 读取后续 token 直到 RightDelim
+                    let t1 = this.read()  // Identifier
+                    tokens.add(t1)
+                    let t2 = this.read()  // RightDelim
+                    tokens.add(t2)
+                } else {
+                    // 不匹配，但需要读取完整的 section 结束标记
+                    if (nextToken.typ == TokenType.Identifier) {
+                        let t1 = this.read()  // Identifier
+                        tokens.add(t1)
+                        let t2 = this.peek()
+                        if (t2.typ == TokenType.RightDelim) {
+                            let t3 = this.read()  // RightDelim
+                            tokens.add(t3)
+                        }
+                    } else if (nextToken.typ == TokenType.RightDelim) {
+                        let t1 = this.read()  // RightDelim
+                        tokens.add(t1)
+                    }
+                }
+            }
+        }
+
+        // 解析块覆盖内容
+        var overrideBlocks = HashMap<String, ArrayList<Node>>()
+        let contentNodes = Parser(tokens[..tokens.size - 4]).parse()
+
+        // 从 contentNodes 中提取 BlockDef 节点
+        var i = 0
+        while (i < contentNodes.size) {
+            let node = contentNodes[i]
+            match (node) {
+                case blockNode: BlockNode =>
+                    if (blockNode.isDefinition) {
+                        overrideBlocks[blockNode.blockName] = blockNode.content
+                    }
+                case _ => ()
+            }
+            i++
+        }
+
+        return ParentNode(parentName, overrideBlocks)
     }
 }

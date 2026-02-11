@@ -29,6 +29,9 @@ enum TokenType {
     | SetDelim // {{={% %}=}} sets delimiters to {% and %}
     | SetLeftDelim // denotes a custom left delimiter
     | SetRightDelim // denotes a custom right delimiter
+    | BlockDef // {{$foo}} denotes a block definition start
+    | BlockEnd // {{/foo}} denotes the closing of a block (reused for sections and blocks)
+    | ParentTag // {{<parent}} denotes a parent template inheritance
 }
 
 class Token <: ToString {
@@ -267,6 +270,14 @@ struct StateTag <: State {
             lex.emit(TokenType.RawAlt)
         } else if (rr == r'>') {
             lex.emit(TokenType.Partial)
+        } else if (rr == r'<') {
+            // {{<parent}} 父模板继承，直接添加值为 "<" 的 token
+            lex.tokens.addLast(Token(TokenType.ParentTag, "<", lex.lineNum(), lex.columnNum()))
+            lex.ignore()
+        } else if (rr == r'$') {
+            // {{$name}} 块定义，直接添加值为 "$" 的 token
+            lex.tokens.addLast(Token(TokenType.BlockDef, "$", lex.lineNum(), lex.columnNum()))
+            lex.ignore()
         } else if (rr == r'{') {
             lex.emit(TokenType.RawStart)
         } else if (alphanum(rr)) {

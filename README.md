@@ -48,8 +48,8 @@ export LD_LIBRARY_PATH=$CANGJIE_STDX_PATH:$LD_LIBRARY_PATH
 - [x] Comments: `{{! this is Comments}}`
 - [x] Partials: `{{> header}}`
   - [ ] Dynamic Names
-- [ ] Blocks
-- [ ] Parents
+- [x] Blocks: `{{$title}}Default Title{{/title}}` - 块定义和引用
+- [x] Parents: `{{<parent}}...{{/parent}}` - 模板继承
 - [x] Set Delimiter: `{{=<% %>=}} print: <% name %>` or `Template(name: String, delimiters("<%", "%>"))`
  
 
@@ -133,6 +133,37 @@ main() {
     t2.parse("{{>text}}")
     let out = t2.render(1)
     println(out) // from partial
+}
+```
+
+块定义和引用
+```cj
+main() {
+    println("Blocks:")
+    let t = Template("blocks")
+    // 定义块 {{$greeting}}Hello, {{name}}!{{/greeting}}
+    // 引用块 {{#greeting}}{{/greeting}}
+    t.parse("{{$greeting}}Hello, {{name}}!{{/greeting}}\n{{#greeting}}{{/greeting}}")
+    let data = HashMap<String, String>(("name", "World"))
+    let out = t.render(data)
+    println(out) // Hello, World!
+}
+```
+
+模板继承
+```cj
+main() {
+    println("Parents:")
+    // 父模板
+    let parent = Template("parent")
+    parent.parse("{{$content}}Default Content{{/content}}\n<div>{{#content}}{{/content}}</div>")
+
+    // 子模板，覆盖 content 块
+    let child = Template("child", partial(parent))
+    child.parse("{{<parent}}{{$content}}Custom Content{{/content}}{{/parent}}")
+
+    let out = child.render(HashMap<String, String>())
+    println(out) // <div>Custom Content</div>
 }
 ```
 

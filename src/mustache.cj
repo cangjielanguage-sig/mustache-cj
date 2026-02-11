@@ -2,7 +2,6 @@ package mustache
 
 import std.collection.{ArrayList, HashMap}
 import std.io.{InputStream, StringReader, OutputStream, ByteBuffer, StringWriter}
-import stdx.serialization.serialization.*
 import stdx.encoding.json.*
 
 interface Node <: ToString {
@@ -63,13 +62,13 @@ class SectionNode <: Node & ToString {
         w.tag()
         let elemFn = {
             v: Array<DataModel> =>
-            let l = ArrayList<DataModel>()
-            l.add(all:v)
-            l.add(all:c)
-            let ctx = l.toArray()
-            for (elem in elems) {
-                elem.render(t, w, ctx)
-            }
+                let l = ArrayList<DataModel>()
+                l.add(all: v)
+                l.add(all: c)
+                let ctx = l.toArray()
+                for (elem in elems) {
+                    elem.render(t, w, ctx)
+                }
         }
         let v = lookup(this.name, c)
         let truthv = truth(v)
@@ -93,8 +92,18 @@ class SectionNode <: Node & ToString {
                 return
             }
         }
+        // 变量不存在时，尝试作为块引用处理
+        if (!this.inverted && v.isNone()) {
+            if (let Some(blockContent) <- t.findBlock(this.name)) {
+                for (elem in blockContent) {
+                    elem.render(t, w, c)
+                }
+                w.tag()
+                return
+            }
+        }
         w.tag()
-        // 变量不存在时静默忽略，不抛出异常（与 Go 版本不同）
+        // 变量不存在且没有块时静默忽略
     }
     public func toString(): String {
         return "[section: ${name} inv: ${inverted} elems: ${elems}]"
@@ -137,13 +146,133 @@ class DelimNode <: Node & ToString {
     }
 }
 
+// BlockNode 表示块定义或引用
+// isDefinition = true: 块定义 {{$name}}...{{/name}}
+// isDefinition = false: 块引用 {{#name}}...{{/name}}
+class BlockNode <: Node & ToString {
+    BlockNode(let blockName: String, let content: ArrayList<Node>, let isDefinition: Bool) {}
+    public func render(t: Template, w: Writer, c: Array<DataModel>): Unit {
+        w.tag()
+        if (this.isDefinition) {
+            // 定义模式：注册块到模板，但不渲染内容
+            // 注意：内容会在块引用时作为默认值渲染，或者在无引用时由模板的二次渲染处理
+            t.registerBlock(this.blockName, this.content)
+        } else {
+            // 引用模式：先检查数据中是否有该字段
+            let v = lookup(this.blockName, c)
+            if (let Some(dm) <- v) {
+                // 数据中有该字段，作为 section 处理
+                let truthv = truth(v)
+                if (truthv) {
+                    w.text()
+                    match (dm) {
+                        case vv: DataModelSeq =>
+                            if (vv.getItems().size > 0) {
+                                for (item in vv.getItems()) {
+                                    var l = ArrayList<DataModel>()
+                                    l.add(item)
+                                    l.add(all: c)
+                                    let ctx = l.toArray()
+                                    if (this.content.size > 0) {
+                                        for (elem in this.content) {
+                                            elem.render(t, w, ctx)
+                                        }
+                                    } else {
+                                        // 空内容，渲染当前值
+                                        let text = dmToString(item)
+                                        if (t.escape) {
+                                            w.write(escapeFn(text).toArray())
+                                        } else {
+                                            w.write(text.toArray())
+                                        }
+                                    }
+                                }
+                            }
+                        case _ =>
+                            if (this.content.size > 0) {
+                                var l = ArrayList<DataModel>()
+                                l.add(dm)
+                                l.add(all: c)
+                                let ctx = l.toArray()
+                                for (elem in this.content) {
+                                    elem.render(t, w, ctx)
+                                }
+                            } else {
+                                // 空内容，渲染当前值
+                                let text = dmToString(dm)
+                                if (t.escape) {
+                                    w.write(escapeFn(text).toArray())
+                                } else {
+                                    w.write(text.toArray())
+                                }
+                            }
+                    }
+                }
+                return
+            }
+            // 数据中没有该字段，查找并渲染已定义的块
+            // 优先从 parentTemplate（子模板）查找覆盖
+            var blockContent: ?ArrayList<Node> = None
+            if (let Some(parent) <- t.parentTemplate) {
+                blockContent = parent.findBlock(this.blockName)
+            }
+            // 如果没有覆盖，使用当前模板的块内容（默认值）
+            if (blockContent.isNone()) {
+                blockContent = t.blocks.get(this.blockName)
+            }
+            if (let Some(content) <- blockContent) {
+                for (elem in content) {
+                    elem.render(t, w, c)
+                }
+            }
+        }
+    }
+    public func toString(): String {
+        let typeStr = if (this.isDefinition) {
+            "def"
+        } else {
+            "ref"
+        }
+        return "[block:${typeStr} ${this.blockName}]"
+    }
+}
+
+// ParentNode 表示模板继承
+class ParentNode <: Node & ToString {
+    ParentNode(let parentName: String, let overrideBlocks: HashMap<String, ArrayList<Node>>) {}
+    public func render(t: Template, w: Writer, c: Array<DataModel>): Unit {
+        w.tag()
+        // 加载父模板
+        if (let Some(parent) <- t.partials.get(this.parentName)) {
+            // 设置父模板引用，这样 findBlock 可以递归查找
+            parent.parentTemplate = Some(t)
+            // 同时也设置子模板的父模板引用，形成双向链接
+            t.parentTemplate = Some(parent)
+            // 先将子模板的块覆盖注册到父模板的 pendingOverrides
+            // 这样父模板在第一遍注册块定义时，不会覆盖子模板的覆盖
+            for ((name, content) in this.overrideBlocks) {
+                parent.registerBlockOverride(name, content)
+            }
+            // 渲染父模板（第一遍会跳过被覆盖的块，第二遍会应用覆盖）
+            parent.partials = t.partials
+            parent.render(w, c)
+        } else if (!t.silentMiss) {
+            throw MustacheException("parent template '${this.parentName}' not found")
+        }
+        // 如果 silentMiss=true，静默忽略
+    }
+    public func toString(): String {
+        return "[parent: ${this.parentName}]"
+    }
+}
+
 public type OptionFn = (Template) -> Unit
 
 public let delimiters: (String, String) -> OptionFn = {
     start: String, end: String => return {
         t =>
-        t.startDelim = start
-        t.endDelim = end
+            t.startDelim = start
+            t.endDelim = end
     }
 }
 public let partial: (Template) -> OptionFn = {
@@ -161,7 +290,6 @@ public let silentMiss: () -> OptionFn = {
         t => t.silentMiss = true
     }
 }
-
 public let disableEscape: () -> OptionFn = {
     => return {
         t => t.escape = false
@@ -172,10 +300,13 @@ public class Template {
     protected let name: String
     let elems = ArrayList<Node>()
     protected var partials = HashMap<String, Template>()
+    var blocks = HashMap<String, ArrayList<Node>>() // 块存储
+    var parentTemplate: ?Template = None // 父模板引用
     protected var startDelim = "{{"
     protected var endDelim = "}}"
     protected var silentMiss = true
     var escape = true
+    var pendingOverrides = HashMap<String, ArrayList<Node>>() // 待处理的块覆盖（来自子模板）
     public init() {
         this.name = ""
     }
@@ -198,14 +329,62 @@ public class Template {
         let parser = Parser(lex)
         let elems = parser.parse()
         this.elems.clear()
-        this.elems.add(all:elems)
+        this.elems.add(all: elems)
     }
 
     public func parse(bs: Array<Byte>): Unit {
         this.parse(String.fromUtf8(bs))
     }
 
+    // 注册块到模板（如果存在 pending override，则不覆盖）
+    func registerBlock(name: String, nodes: ArrayList<Node>): Unit {
+        // 如果存在待处理的覆盖，则不覆盖（保持子模板的覆盖）
+        if (!this.pendingOverrides.contains(name)) {
+            this.blocks[name] = nodes
+        }
+    }
+
+    // 注册块覆盖（来自子模板，优先级高于当前模板的块定义）
+    func registerBlockOverride(name: String, nodes: ArrayList<Node>): Unit {
+        this.pendingOverrides[name] = nodes
+    }
+
+    // 查找块（支持递归查找父模板）
+    func findBlock(name: String): ?ArrayList<Node> {
+        if (let Some(block) <- this.blocks.get(name)) {
+            return Some(block)
+        }
+        // 递归查找父模板
+        if (let Some(parent) <- this.parentTemplate) {
+            return parent.findBlock(name)
+        }
+        return None
+    }
+
+    // 设置父模板
+    func setParent(name: String): Unit {
+        if (let Some(p) <- this.partials.get(name)) {
+            this.parentTemplate = Some(p)
+        }
+    }
+
     func render(w: Writer, context: Array<DataModel>): Unit {
+        // 第一遍：注册所有块定义（但不渲染内容）
+        // 注意：如果有 pending override，则不覆盖（registerBlock 会检查）
+        for (elem in this.elems) {
+            match (elem) {
+                case block: BlockNode =>
+                    if (block.isDefinition) {
+                        this.registerBlock(block.blockName, block.content)
+                    }
+                case _ => ()
+            }
+        }
+        // 将 pending overrides 应用到 blocks（在第一遍之后）
+        for ((name, content) in this.pendingOverrides) {
+            this.blocks[name] = content
+        }
+        // 第二遍：渲染所有内容
         for (elem in this.elems) {
             try {
                 elem.render(this, w, context)
@@ -246,6 +425,7 @@ func dmToString(data: DataModel): String {
         case _ => data.toJson().toJsonString()
     }
 }
+
 func truth(data: ?DataModel): Bool {
     match (data) {
         case None => false

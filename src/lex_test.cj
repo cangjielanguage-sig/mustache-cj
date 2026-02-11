@@ -42,6 +42,14 @@ var lexerTests = ArrayList<LexerTestItem>([
         Token(TokenType.Identifier, "bar", 0, 0),
         Token(TokenType.RightDelim, "}}", 0, 0),
         Token(TokenType.EOF, "", 0, 0)
+    ),
+    // Block definition test
+    LexerTestItem("{{$bold}}",
+        Token(TokenType.LeftDelim, "{{", 0, 0),
+        Token(TokenType.BlockDef, "$", 0, 0),
+        Token(TokenType.Identifier, "bold", 0, 0),
+        Token(TokenType.RightDelim, "}}", 0, 0),
+        Token(TokenType.EOF, "", 0, 0)
     )
 ])
 
