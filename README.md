@@ -26,6 +26,11 @@ export LD_LIBRARY_PATH=$CANGJIE_STDX_PATH:$LD_LIBRARY_PATH
 - 0.57.3
 
 
+### 特性
+- 完整支持 UTF-8 编码，包括中文等多字节字符
+- 基于 `stdx.serialization.serialization` 实现类型安全的数据模型
+- 静默忽略模式：变量不存在时不抛出异常（与 Go mustache 不同）
+
 ### 功能
 > 没有实现[`mustache(5)`](https://mustache.github.io/mustache.5.html)的所有功能, 已实现的主要功能如下
 
@@ -39,7 +44,7 @@ export LD_LIBRARY_PATH=$CANGJIE_STDX_PATH:$LD_LIBRARY_PATH
   - [x] Non-Empty Lists: `{{#repo}}<b>{{name}}</b>{{/repo}}`
   - [x] Inverted Sections: `{{^repo}}No content{{/repo}}`
   - [ ] Lambdas: 不支持, 但可以在实现`MustacheComponent`接口时, 使用方法调用的方式代替
-  - [ ] Non-False Values
+  - [x] Non-False Values: 所有非 false、null、空列表、空字符串的值都被视为 true
 - [x] Comments: `{{! this is Comments}}`
 - [x] Partials: `{{> header}}`
   - [ ] Dynamic Names
