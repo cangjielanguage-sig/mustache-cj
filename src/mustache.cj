@@ -43,9 +43,9 @@ class VarNode <: Node & ToString {
         if (let Some(dm) <- v) {
             let text = dmToString(dm)
             if (t.escape && this.escape) {
-                w.write(escapeFn(text).toArray())
+                w.write(escapeFn(text))
             } else {
-                w.write(text.toArray())
+                w.write(text)
             }
             return
         }

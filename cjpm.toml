@@ -1,29 +1,29 @@
 [dependencies]
 
 [package]
-  cjc-version = "1.0.0"
-  compile-option = "-Woff unused"
-  description = "仓颉(Cangjie)的Mustache模板引擎"
-  link-option = ""
   name = "mustache"
+  version = "1.0.3"
+  description = "仓颉(Cangjie)的Mustache模板引擎"
+  cjc-version = "1.0.0"
+  compile-option = "-O2 -Woff unused"
+  link-option = ""
   output-type = "static"
   override-compile-option = ""
   src-dir = ""
   target-dir = ""
-  version = "1.0.0"
   include = ["src"]
   authors = ["ystyle"]
-  license = ["MulanPSL2"]
-  repository = ["https://github.com/ystyle/mustache-cj"]
+  license = ["MulanPSL-2.0"]
+  repository = "https://github.com/ystyle/mustache-cj"
   package-configuration = {}
 
-[target]
-    [target.x86_64-unknown-linux-gnu]
-        [target.x86_64-unknown-linux-gnu.bin-dependencies]
-            path-option = ["${CANGJIE_STDX_PATH}"]
-    [target.x86_64-apple-darwin]
-        [target.x86_64-apple-darwin.bin-dependencies]
-            path-option = ["${CANGJIE_STDX_PATH}"]
-    [target.x86_64-w64-mingw32]
-        [target.x86_64-w64-mingw32.bin-dependencies]
-            path-option = ["${CANGJIE_STDX_PATH}"]
+[target.x86_64-unknown-linux-gnu.bin-dependencies]
+  path-option = ["${CANGJIE_STDX_PATH}"]
+[target.aarch64-unknown-linux-gnu.bin-dependencies]
+  path-option = ["${CANGJIE_STDX_PATH}"]
+[target.x86_64-apple-darwin.bin-dependencies]
+  path-option = ["${CANGJIE_STDX_PATH}"]
+[target.aarch64-apple-darwin.bin-dependencies]
+  path-option = ["${CANGJIE_STDX_PATH}"]
+[target.x86_64-w64-mingw32.bin-dependencies]
+  path-option = ["${CANGJIE_STDX_PATH}"]            

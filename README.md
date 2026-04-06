@@ -7,7 +7,7 @@
 
 ```toml
 [dependencies]
-mustache = {git = "https://github.com/ystyle/mustache-cj", branch = "master"}
+mustache = "1.0.2" 
 ```
 本分支适配仓颉1.0.0版本， 需要添加`stdx`依赖的环境变量 
 ```shell

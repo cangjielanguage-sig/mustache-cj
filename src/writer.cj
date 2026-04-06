@@ -40,11 +40,12 @@ public class Writer <: OutputStream {
             this.flush()
         }
     }
+    
+    public func write(s: String): Unit {
+        this.b.write(s.toArray())
+    }
+    
     public func write(b:Array<Byte>):Unit {
-        let runes = String.fromUtf8(b).toRuneArray()
-        var i = 0
-        for (r in runes) {
-            this.write(r)
-        }
+        this.b.write(b)
     }
 }
