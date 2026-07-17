@@ -1,4 +1,21 @@
+# 1.2.1
+## Feature
+- 实现 Lambda 函数支持（Go FuncMap 风格）
+  - `withLambda()` 通过 `OptionFn` 注册到 Template
+  - lambda 接收原始模板文本和 render 函数
+  - 支持自定义分隔符、转义设置穿透
+- 新增 `MustacheLambda` 类型和 `withLambda` 函数
+
+## Test
+- 新增 LambdaTest 类（10 个测试用例）
+
 # 1.2.0
+## Feature
+- 实现 Lambda 函数支持（Go FuncMap 风格）
+  - `withLambda()` 通过 `OptionFn` 注册到 Template
+  - lambda 接收原始模板文本和 render 函数
+  - 支持自定义分隔符、转义设置穿透
+- 新增 `MustacheLambda` 类型和 `withLambda` 函数
 ## Feature
 - 实现模板块 (Blocks) 功能
   - 块定义语法 `{{$name}}...{{/name}}`

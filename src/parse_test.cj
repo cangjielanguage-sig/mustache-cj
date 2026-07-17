@@ -15,8 +15,8 @@ var parserTests = ArrayList<ParserTestItem>(
             SectionNode(
                 "foo",
                 false,
-                ArrayList<Node>([TextNode("\n\t"), SectionNode("foo", false, ArrayList<Node>([TextNode("hello nested")])
-                )])
+                ArrayList<Node>([TextNode("\n\t"), SectionNode("foo", false, ArrayList<Node>([TextNode("hello nested")]), "")]),
+                ""
             ),
         ),
         ParserTestItem(
@@ -24,14 +24,14 @@ var parserTests = ArrayList<ParserTestItem>(
             TextNode("\nfoo "),
             VarNode("bar", true),
             TextNode(" "),
-            SectionNode("alex", false, ArrayList<Node>([TextNode("\r\n\tbaz\n")])),
+            SectionNode("alex", false, ArrayList<Node>([TextNode("\r\n\tbaz\n")]), ""),
             TextNode(" "),
             CommentNode("foo")
         ),
         ParserTestItem(
             "this will{{^foo}}not{{/foo}} be rendered",
             TextNode("this will"),
-            SectionNode("foo", true, ArrayList<Node>([TextNode("not")])),
+            SectionNode("foo", true, ArrayList<Node>([TextNode("not")]), ""),
             TextNode(" be rendered"),
         ),
         ParserTestItem(
@@ -45,7 +45,8 @@ var parserTests = ArrayList<ParserTestItem>(
                         VarNode(".", true),
                         TextNode(")")
                     ]
-                )
+                ),
+                ""
             ),
         )
     ]

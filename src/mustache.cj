@@ -56,10 +56,35 @@ class VarNode <: Node & ToString {
 }
 
 class SectionNode <: Node & ToString {
-    SectionNode(let name: String, let inverted: Bool, let elems: ArrayList<Node>) {
+    SectionNode(let name: String, let inverted: Bool, let elems: ArrayList<Node>,
+                 let rawContent: String) {
     }
     public func render(t: Template, w: Writer, c: Array<DataModel>): Unit {
         w.tag()
+
+        // 优先检查是否有注册的 lambda
+        if (let Some(lambda) <- t.lambdas.get(this.name)) {
+            if (!this.inverted) {
+                let renderFn = { text: String =>
+                    let tmp = Template("__lambda_render__")
+                    tmp.startDelim = t.startDelim
+                    tmp.endDelim = t.endDelim
+                    tmp.parse(text)
+                    tmp.silentMiss = t.silentMiss
+                    tmp.escape = t.escape
+                    tmp.partials = t.partials
+                    var buf = ByteBuffer()
+                    let rw = Writer(buf)
+                    tmp.render(rw, c)
+                    String.fromUtf8(buf.bytes())
+                }
+                let result = lambda(this.rawContent, renderFn)
+                w.write(result.toArray())
+            }
+            w.tag()
+            return
+        }
+
         let elemFn = {
             v: Array<DataModel> =>
                 let l = ArrayList<DataModel>()
@@ -288,6 +313,8 @@ class ParentNode <: Node & ToString {
 
 public type OptionFn = (Template) -> Unit
 
+public type MustacheLambda = (String, (String) -> String) -> String
+
 public let delimiters: (String, String) -> OptionFn = {
     start: String, end: String => return {
         t =>
@@ -315,6 +342,11 @@ public let disableEscape: () -> OptionFn = {
         t => t.escape = false
     }
 }
+public let withLambda: (String, MustacheLambda) -> OptionFn = {
+    name: String, lam => return {
+        t => t.lambdas[name] = lam
+    }
+}
 
 public class Template {
     protected let name: String
@@ -327,6 +359,7 @@ public class Template {
     protected var silentMiss = true
     var escape = true
     var pendingOverrides = HashMap<String, ArrayList<Node>>() // 待处理的块覆盖（来自子模板）
+    var lambdas = HashMap<String, MustacheLambda>() // 注册的 lambda 函数
     public init() {
         this.name = ""
     }

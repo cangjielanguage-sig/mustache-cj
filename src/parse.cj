@@ -199,6 +199,11 @@ class Parser {
                 break
             }
         }
+
+        // 重建原始模板文本（lambda 需要用）
+        let contentTokens = tokens[..tokens.size - 3]
+        let rawContent = reconstructRawContent(contentTokens)
+
         let nodes = Parser(tokens[..tokens.size - 3]).parse()
 
         // 如果内容为空（或只有空白文本），且不是 inverted section
@@ -217,7 +222,7 @@ class Parser {
             }
         }
 
-        return SectionNode(t.val, inverse, nodes)
+        return SectionNode(t.val, inverse, nodes, rawContent)
     }
     func parsePartial(): Node {
         let t = this.read()
@@ -358,4 +363,14 @@ class Parser {
 
         return ParentNode(parentName, overrideBlocks)
     }
+}
+
+// 从 tokens 重建原始模板文本
+// 直接拼接 token 的 val 即可还原原始文本（包含分隔符）
+func reconstructRawContent(tokens: ArrayList<Token>): String {
+    var sb = StringBuilder()
+    for (token in tokens) {
+        sb.append(token.val)
+    }
+    return sb.toString()
 }

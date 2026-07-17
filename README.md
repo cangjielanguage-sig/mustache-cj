@@ -37,13 +37,13 @@ export LD_LIBRARY_PATH=$CANGJIE_STDX_PATH:$LD_LIBRARY_PATH
 - Variables
   - [x] Dotted Names: `{{user.name}}`
   - [x] Implicit Iterator: `{{.}}`
-  - [ ] Lambdas:  不支持, 但可以在实现`MustacheComponent`接口时, 使用方法调用的方式代替
+  - [x] Lambdas:  通过 `withLambda()` 注册, 见下方示例
 - Sections
   - [x] List: `{{#list}}{{name}}{{/list}}`
   - [x] if: `{{#isTrue}}{{.}}{{/isTrue}}`
   - [x] Non-Empty Lists: `{{#repo}}<b>{{name}}</b>{{/repo}}`
   - [x] Inverted Sections: `{{^repo}}No content{{/repo}}`
-  - [ ] Lambdas: 不支持, 但可以在实现`MustacheComponent`接口时, 使用方法调用的方式代替
+  - [x] Lambdas: 通过 `withLambda()` 注册
   - [x] Non-False Values: 所有非 false、null、空列表、空字符串的值都被视为 true
 - [x] Comments: `{{! this is Comments}}`
 - [x] Partials: `{{> header}}`
@@ -164,6 +164,22 @@ main() {
 
     let out = child.render(HashMap<String, String>())
     println(out) // <div>Custom Content</div>
+}
+```
+
+Lambda 函数
+```cj
+main() {
+    println("Lambda:")
+    let t = Template("tpl",
+        withLambda("bold", { text, render =>
+            "<b>" + render(text) + "</b>"
+        })
+    )
+    t.parse("{{#bold}}Hello {{name}}!{{/bold}}")
+    let data = HashMap<String, String>(("name", "World"))
+    let out = t.render(data)
+    println(out) // <b>Hello World!</b>
 }
 ```
 
