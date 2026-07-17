@@ -127,8 +127,28 @@ class PartialNode <: Node & ToString {
     public func render(t: Template, w: Writer, c: Array<DataModel>): Unit {
         w.tag()
         if (let Some(template) <- t.partials.get(this.name)) {
+            // 保存 Partial 模板的原始块状态（防止块泄漏到主模板）
+            let savedBlocks = HashMap<String, ArrayList<Node>>()
+            for ((name, content) in template.blocks) {
+                savedBlocks[name] = content
+            }
+            let savedPendingOverrides = HashMap<String, ArrayList<Node>>()
+            for ((name, content) in template.pendingOverrides) {
+                savedPendingOverrides[name] = content
+            }
+
             template.partials = t.partials
             template.render(w, c)
+
+            // 恢复 Partial 模板的原始块状态
+            template.blocks.clear()
+            for ((name, content) in savedBlocks) {
+                template.blocks[name] = content
+            }
+            template.pendingOverrides.clear()
+            for ((name, content) in savedPendingOverrides) {
+                template.pendingOverrides[name] = content
+            }
         }
     }
     public func toString(): String {

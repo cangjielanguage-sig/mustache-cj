@@ -262,6 +262,47 @@ class ParentTest {
             @Fail("expected output to contain '<div>Parent Content</div>'")
         }
     }
+
+    @TestCase
+    func testMultipleInheritanceDeclarations() {
+        // 测试多个继承声明（只处理第一个）
+        let parent1 = Template("parent1")
+        parent1.parse("{{$content}}Content 1{{/content}}\n<div>{{#content}}{{/content}}</div>")
+
+        let parent2 = Template("parent2")
+        parent2.parse("{{$content}}Content 2{{/content}}\n<div>{{#content}}{{/content}}</div>")
+
+        let child = Template("child", partial(parent1), partial(parent2))
+        // 两个并列的继承声明，应该只处理第一个
+        child.parse("{{<parent1}}{{/parent1}}\n{{<parent2}}{{/parent2}}")
+
+        let result = child.render(HashMap<String, String>())
+        println("testMultipleInheritanceDeclarations: [${result}]")
+        // 应该只使用第一个父模板 parent1
+        if (!result.contains("Content 1")) {
+            @Fail("expected output to contain 'Content 1' from first parent")
+        }
+    }
+
+    @TestCase
+    func testPartialBlockIsolation() {
+        // 测试 Partial 内定义的块不影响主模板
+        let partialTpl = Template("partial")
+        partialTpl.parse("{{$partialBlock}}Partial Block{{/partialBlock}}\n<span>{{#partialBlock}}{{/partialBlock}}</span>")
+
+        let mainTpl = Template("mainTpl", partial(partialTpl))
+        mainTpl.parse("{{>partial}}\n{{#partialBlock}}{{/partialBlock}}")
+
+        let result = mainTpl.render(HashMap<String, String>())
+        println("testPartialBlockIsolation: [${result}]")
+        // Partial 中的块应该只影响 Partial 本身
+        // 主模板中的 {{#partialBlock}} 应该是未定义的，不渲染任何内容
+        // 统计 "Partial Block" 出现的次数
+        let occurrenceCount = result.split("Partial Block").size - 1
+        if (occurrenceCount > 1) {
+            @Fail("Partial block should not leak to main template, got [${result}]")
+        }
+    }
 }
 
 // 边缘情况测试

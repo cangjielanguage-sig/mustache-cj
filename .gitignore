@@ -3,3 +3,6 @@
 .idea
 target
 *.cj.macrocall
+CLAUDE.md
+log.txt
+openspec
